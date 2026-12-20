@@ -158,100 +158,6 @@
         ]
     },
     {
-        "id": "auto",
-        "type": "ui_button",
-        "z": "d1587725flow",
-        "name": "自動模式",
-        "group": "d1587725control",
-        "order": 1,
-        "width": 4,
-        "height": 1,
-        "passthru": false,
-        "label": "自動模式",
-        "tooltip": "",
-        "color": "",
-        "bgcolor": "",
-        "icon": "",
-        "payload": "auto",
-        "payloadType": "str",
-        "topic": "",
-        "topicType": "str",
-        "x": 170,
-        "y": 280,
-        "wires": [
-            [
-                "cmdout"
-            ]
-        ]
-    },
-    {
-        "id": "on",
-        "type": "ui_button",
-        "z": "d1587725flow",
-        "name": "開啟蜂鳴器",
-        "group": "d1587725control",
-        "order": 2,
-        "width": 4,
-        "height": 1,
-        "passthru": false,
-        "label": "開啟蜂鳴器",
-        "tooltip": "",
-        "color": "",
-        "bgcolor": "",
-        "icon": "",
-        "payload": "buzzer_on",
-        "payloadType": "str",
-        "topic": "",
-        "topicType": "str",
-        "x": 170,
-        "y": 330,
-        "wires": [
-            [
-                "cmdout"
-            ]
-        ]
-    },
-    {
-        "id": "off",
-        "type": "ui_button",
-        "z": "d1587725flow",
-        "name": "關閉蜂鳴器",
-        "group": "d1587725control",
-        "order": 3,
-        "width": 4,
-        "height": 1,
-        "passthru": false,
-        "label": "關閉蜂鳴器",
-        "tooltip": "",
-        "color": "",
-        "bgcolor": "",
-        "icon": "",
-        "payload": "buzzer_off",
-        "payloadType": "str",
-        "topic": "",
-        "topicType": "str",
-        "x": 170,
-        "y": 380,
-        "wires": [
-            [
-                "cmdout"
-            ]
-        ]
-    },
-    {
-        "id": "cmdout",
-        "type": "mqtt out",
-        "z": "d1587725flow",
-        "name": "傳送控制指令",
-        "topic": "D1587725/aita/esp32/cmd",
-        "qos": "1",
-        "retain": "false",
-        "broker": "d1587725broker",
-        "x": 450,
-        "y": 330,
-        "wires": []
-    },
-    {
         "id": "61330fbedb88986f",
         "type": "mqtt-broker",
         "name": "",
@@ -293,29 +199,6 @@
         "collapse": false
     },
     {
-        "id": "d1587725control",
-        "type": "ui_group",
-        "name": "蜂鳴器控制",
-        "tab": "d1587725tab",
-        "order": 2,
-        "disp": true,
-        "width": "12",
-        "collapse": false
-    },
-    {
-        "id": "d1587725broker",
-        "type": "mqtt-broker",
-        "name": "課堂 MQTT Broker",
-        "broker": "mqtt.clearsky.idv.tw",
-        "port": "1883",
-        "clientid": "",
-        "autoConnect": true,
-        "usetls": false,
-        "protocolVersion": "4",
-        "keepalive": "60",
-        "cleansession": true
-    },
-    {
         "id": "d1587725tab",
         "type": "ui_tab",
         "name": "智慧宿舍高溫監測",
@@ -325,7 +208,7 @@
         "hidden": false
     },
     {
-        "id": "3c2183985073b2cb",
+        "id": "2cc85a3efdc3d704",
         "type": "global-config",
         "env": [],
         "modules": {
