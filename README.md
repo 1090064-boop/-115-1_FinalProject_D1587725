@@ -1,259 +1,110 @@
-智慧宿舍環境監測與高溫提醒系統
+# 智慧宿舍高溫監測與冷氣開啟提醒系統
 
+## 1. 專題名稱與說明
 
-###程式碼:
+### 1.1 專題名稱
 
-import network, time, json, dht
-from machine import Pin
-from umqtt.simple import MQTTClient
+智慧宿舍高溫監測與冷氣開啟提醒系統
 
-STUDENT_ID = "D1587725"
-WIFI_SSID = "Dircz"
-WIFI_PASS = "0514bill"
+### 1.2 專題說明
 
-MQTT_BROKER = "mqtt.clearsky.idv.tw"
-MQTT_PORT = 1883
-MQTT_USER = "aita"
-MQTT_PASS = "AITAb109"
+本專題透過 ESP32 與 DHT11 感測器即時監測宿舍內的溫度及濕度，並利用 MQTT 將感測資料傳送至 Python 電腦端及 Node-RED Dashboard。
+當室內溫度超過 30°C 時，系統會顯示高溫提醒，協助住宿學生判斷是否需要開啟冷氣或改善通風，兼顧節省電費與居住舒適度。
+此外，系統也能將感測資料儲存至 CSV 檔案，並透過 Python 進行溫度統計及分析。
 
-DHT_PIN = 4
-BUZZER_PIN = 13
-INTERVAL = 10
-LIMIT = 30
+### 1.3 基本功能
 
-CLIENT_ID = STUDENT_ID.encode()
-TOPIC = (STUDENT_ID + "/aita/esp32/dht11").encode()
-CMD_TOPIC = (STUDENT_ID + "/aita/esp32/cmd").encode()
+- 即時讀取室內溫度及濕度。
+- 自動判斷溫度是否超過 30°C。
+- 蜂鳴器警報腳位控制。
+- MQTT 資料發布及訂閱。
+- Node-RED 即時溫濕度儀表及歷史折線圖。
+- 高溫與正常溫度狀態文字提醒。
+- Python 感測資料接收及 CSV 紀錄。
+- 使用遞迴計算溫度總和及平均值。
+- 計算最高溫度及最低溫度。
+- 感測器與網路異常處理及重新連線機制。
 
-sensor = dht.DHT11(Pin(DHT_PIN))
-buzzer = Pin(BUZZER_PIN, Pin.OUT, value=1)
+目前已完成溫濕度監測、資料傳輸、統計及網頁高溫提醒功能的測試。蜂鳴器警報狀態判斷已完成測試，但實際發聲及遠端控制功能仍待進一步驗證。
 
-mode = "auto"
+本系統僅提供高溫提醒，不會直接控制冷氣開關。
 
+## 2. 解決的情景與使用者故事
 
-def wifi_connect():
-    wlan = network.WLAN(network.STA_IF)
+### 2.1 環境與痛點
 
-    wlan.active(False)
-    time.sleep(2)
+許多住宿學生為了節省電費，平時會盡量使用電風扇或開窗通風，而不願意頻繁開啟冷氣然而當室內溫度逐漸升高時，學生可能因為專注於讀書或使用電腦，而沒有察覺環境已經變得悶熱目前學生大多依靠自身體感判斷是否需要開啟冷氣，但每個人對溫度的感受不同，缺乏客觀的判斷依據，也容易造成室友之間的意見分歧因此，本專題希望透過即時溫濕度監測，在室內溫度超過設定門檻時提供高溫提醒，讓住宿學生能根據實際數據判斷是否需要開啟冷氣或改善通風。
 
-    wlan.active(True)
-    time.sleep(2)
+### 2.2 使用者故事
 
-    if not wlan.isconnected():
-        wlan.connect(WIFI_SSID, WIFI_PASS)
+身為一名宿舍住宿生，我發現室友常常為了節省電費，而不太願意開啟冷氣，但每個人對室內溫度的感受又不太一樣。
 
-        for _ in range(20):
-            if wlan.isconnected():
-                break
+我希望當室內溫度超過 30°C 時，系統能主動提供高溫提醒，並讓我透過網頁查看目前的溫度及濕度。
 
-            time.sleep(1)
+如此一來，就能以客觀的溫度數據作為是否開啟冷氣的參考依據，在節省電費的同時維持舒適的居住環境，也能減少室友之間因為是否開啟冷氣而產生的意見分歧。
 
-    if not wlan.isconnected():
-        raise RuntimeError("Wi-Fi connect failed")
+### 2.3 預期效益
 
-    print("Wi-Fi IP:", wlan.ifconfig()[0])
+- 提供客觀的室內溫濕度數據。
+- 協助住宿學生判斷開啟冷氣的時機。
+- 減少不必要的冷氣使用。
+- 提供歷史資料作為環境分析的依據。
+- 將課堂所學的 Python 程式設計與物聯網技術結合。
+料訊號穩定## 3. 硬體清單與接線表
 
-    return wlan
-    """接收蜂鳴器控制指令。"""
-    global mode
+### 3.1 硬體清單（BOM）
 
-    print("Received:", topic, msg)
+| 元件名稱 | 型號或規格 | 數量 | 功能 |
+| --- | --- | --- | --- |
+| 主控制器 | ESP32 WROOM-32S | 1 | 讀取感測資料、控制蜂鳴器及 MQTT 通訊 |
+| 溫濕度感測器 | DHT11 | 1 | 偵測宿舍環境溫度及濕度 |
+| 蜂鳴器 | 三腳位蜂鳴器模組 | 1 | 用於本地高溫聲音提醒 |
+| 麵包板 | 麵包板 | 1 | 固定元件及連接電路 |
+| 杜邦線 | 杜邦線 | 9 | 連接各硬體元件 |
+| USB 傳輸線 | USB | 1 | 裝置供電及程式傳輸 |
+| 上拉電阻 | 電阻 | 1 | 維持 DHT11 資料訊號穩定 |
 
-    if msg == b"buzzer_on":
-        mode = "on"
-        buzzer.value(0)
+### 3.2 實際硬體配置
 
-    elif msg == b"buzzer_off":
-        mode = "off"
-        buzzer.value(1)
+![實際硬體接線照片](image-1.png)
 
-    elif msg == b"auto":
-        mode = "auto"
-def mqtt_callback(topic, msg):
-    global mode
+本裝置以 ESP32 作為主要控制器，透過麵包板及杜邦線連接 DHT11 溫濕度感測器與蜂鳴器模組。
 
-    print("Received:", topic, msg)
+DHT11 負責取得室內環境資料，蜂鳴器則作為本地警報裝置。所有元件共用電源及接地。
 
-    if msg == b"buzzer_on":
-        mode = "on"
-        buzzer.value(0)
+### 3.3 硬體接線表
 
-    elif msg == b"buzzer_off":
-        mode = "off"
-        buzzer.value(1)
+| 元件名稱 | 元件腳位 | 連接位置 |
+| --- | --- | --- |
+| ESP32 | 3.3V | 麵包板正極（+） |
+| ESP32 | GND | 麵包板負極（-） |
+| DHT11 | VCC | 麵包板正極（+） |
+| DHT11 | DATA | ESP32 GPIO 4 |
+| DHT11 | GND | 麵包板負極（-） |
+| 蜂鳴器 | VCC | 麵包板正極（+） |
+| 蜂鳴器 | I/O | ESP32 GPIO 13 |
+| 蜂鳴器 | GND | 麵包板負極（-） |
+| 上拉電阻 | 一端 | DHT11 DATA |
+| 上拉電阻 | 另一端 | 麵包板正極（+） |
 
-    elif msg == b"auto":
-        mode = "auto"
+### 3.4 電源配置
 
+ESP32 透過 USB 傳輸線供電，並將 3.3V 與 GND 分別連接至麵包板的正極與負極電源排，提供 DHT11 與蜂鳴器所需的電源。
 
-def mqtt_connect():
-    """連接 MQTT Broker 並訂閱控制主題。"""
-    c = MQTTClient(
-        CLIENT_ID,
-        MQTT_BROKER,
-        port=MQTT_PORT,
-        user=MQTT_USER,
-        password=MQTT_PASS,
-        keepalive=60
-    )
+DHT11 的資料腳位連接 GPIO 4，蜂鳴器的控制腳位連接 GPIO 13。
 
-    c.set_callback(mqtt_callback)
-    c.connect()
-    c.subscribe(CMD_TOPIC, qos=1)
+上拉電阻連接於 DHT11 DATA 與 3.3V 電源之間，用於維持資料訊號穩定。
 
-    print("MQTT connected:", MQTT_BROKER)
-    return c
+### 3.5 蜂鳴器控制方式
 
+目前程式採用低電位觸發的控制設計：
 
-def check_temperature(t):
-    """依照目前模式控制蜂鳴器。"""
-    if mode == "on":
-        buzzer.value(0)
+- GPIO 輸出 0：預期開啟警報。
+- GPIO 輸出 1：預期關閉警報。
+- 自動模式下，溫度超過 30°C 時觸發警報狀態。
+- 溫度等於或低於 30°C 時，關閉警報狀態。
 
-    elif mode == "off":
-        buzzer.value(1)
-
-    elif t > LIMIT:
-        buzzer.value(0)
-
-    else:
-        buzzer.value(1)
-
-    return buzzer.value() == 0
-
-
-def main():
-    """執行感測、警報及 MQTT 通訊。"""
-    client = None
-
-    while True:
-
-        try:
-            sensor.measure()
-            t = sensor.temperature()
-            h = sensor.humidity()
-
-        except OSError as e:
-            print("DHT11 read error:", e)
-            buzzer.value(1)
-            time.sleep(2)
-            continue
-
-        alarm = check_temperature(t)
-
-        print("Temperature: {:.1f} C".format(t))
-        print("Humidity: {:.1f} %".format(h))
-        print("Alarm:", alarm)
-
-        payload = json.dumps({
-            "temp": t,
-            "hum": h
-        })
-
-        try:
-            if client is None:
-                wifi_connect()
-                client = mqtt_connect()
-
-            client.check_msg()
-            client.publish(TOPIC, payload)
-
-            print("Published:", payload)
-
-        except Exception as e:
-            print("MQTT error:", e)
-
-            if client is not None:
-                try:
-                    client.disconnect()
-                except Exception:
-                    pass
-
-            client = None
-
-        time.sleep(INTERVAL)
-
-
-if __name__ == "__main__":
-    main()
-
-
-1. 專題名稱與說明
-
-    專題名稱:智慧宿舍環境監測與高溫提醒系統
-
-    說明:透過即時溫濕度監測與高溫警報，協助宿舍學生判斷適合開啟冷氣的時機，兼顧節省電費與居住舒適度
-
-    基本功能:
-
-   (一)即時讀取溫度及濕度
-   (二)攝氏與華氏溫度轉換
-   (三)高溫蜂鳴器警報
-   (四)MQTT 資料發布及訂閱
-   (五)Node-RED 即時數據顯示
-   (六)Python 感測資料紀錄及統計
-   (七)感測器及網路異常處理
-
-2. 解決的情景和使用者故事
-
-    環境與痛點:許多住宿學生為了節省電費，平時會盡量使用電風扇或開窗通風，而不願意頻繁開啟冷氣。然而，當室內溫度逐漸升高時，學生可能因為專注於讀書或使用電腦，而沒有察覺環境已經過於悶熱。目前學生大多依靠自身體感判斷是否需要開啟冷氣，但每個人對溫度的感受不同，缺乏客觀的判斷依據，也容易造成室友之間對於是否開啟冷氣產生不同意見因此，本專題希望透過即時溫濕度監測，在室內溫度超過設定門檻時主動發出警報，提供學生客觀的參考依據，協助判斷是否需要開啟冷氣或改善通風。
-
-    使用者故事:身為一名宿舍住宿生，常常室友為了節省電費，平時不太願意開啟冷氣，我希望當室內溫度超過 30°C 時，系統能透過蜂鳴器主動發出提醒，因為我希望能以客觀的溫度數據作為開啟冷氣的參考依據，在節省電費的同時維持舒適的居住環境減少室友之間因是否開冷氣而產生的意見分歧
-
-3. 硬體清單與接線表
-
-# 3. 硬體清單與接線表
-
-## 3.1 硬體清單
-
-元件名稱 / 型號或規格 * 數量 / 功能
-
-主控制器 / ESP32 * 1 / 讀取感測資料、控制蜂鳴器及 MQTT 通訊
-
-溫濕度感測器 / DHT11 * 1 / 偵測宿舍環境溫度及濕度
-
-蜂鳴器 / 三腳位蜂鳴器模組 * 1 / 溫度超過設定門檻時發出聲音提醒
-
-麵包板 / 麵包板 * 1 / 固定元件及連接電路
-
-杜邦線 / 杜邦線 * 9 / 連接各硬體元件
-
-USB 傳輸線 / USB * 1 / 供電及程式傳輸
-
-電阻 / 電阻 * 1 / 維持 DHT11 資料訊號穩定
-
-### 3.2 硬體接線表
-
-![alt text](image-1.png)
-
-元件名稱 / 元件腳位 / 連接位置
-
-ESP32 / 3.3V / 麵包板正極（+）
-
-ESP32 / GND / 麵包板負極（-）
-
-DHT11 / VCC / 麵包板正極（+）
-
-DHT11 / DATA / ESP32 GPIO 4
-
-DHT11 / GND / 麵包板負極（-）
-
-蜂鳴器 / VCC / 麵包板正極（+）
-
-蜂鳴器 / I/O / ESP32 GPIO 13
-
-蜂鳴器 / GND / 麵包板負極（-）
-
-上拉電阻 / 一端 / DHT11 DATA
-
-上拉電阻 / 另一端 / 透過杜邦線連接麵包板正極（+）
-
-#### 3.3 電源配置
-
-ESP32 透過 USB 傳輸線供電，將 3.3V 與 GND
-分別連接至麵包板的正極與負極電源排，提供 DHT11 與蜂鳴器所需的電源。
-
+目前已確認程式能依照溫度改變警報狀態，但蜂鳴器模組的實際觸發規格及發聲結果仍待進一步確認。
 
 ## 4. 系統架構圖與裝置爆炸圖
 
@@ -261,151 +112,588 @@ ESP32 透過 USB 傳輸線供電，將 3.3V 與 GND
 
 ![系統架構圖](docs/architecture.png)
 
-圖 1：智慧宿舍高溫監測與冷氣開啟提醒系統
+圖 1：智慧宿舍高溫監測與冷氣開啟提醒系統架構圖
 
-系統資料流程：
+本系統主要分為感測層、通訊層、資料處理層及使用者介面四個部分。
 
-1. DHT11 偵測宿舍內的溫度及濕度
-2. ESP32 讀取感測資料並判斷溫度是否超過 30°C
-3. 若超過設定門檻，蜂鳴器發出警報，提醒住宿學生考慮開啟冷氣
-4. 無論是否觸發警報，ESP32 均透過 Wi-Fi將感測資料發布至 MQTT Broker
-5. Python 訂閱 MQTT 資料，進行統計及 CSV 資料紀錄
-6. Node-RED 訂閱 MQTT 資料，透過 Dashboard 即時顯示溫度及濕度
+| 系統層級 | 使用技術 | 主要功能 |
+| --- | --- | --- |
+| 感測層 | ESP32、DHT11、蜂鳴器 | 環境感測及本地警報判斷 |
+| 通訊層 | Wi-Fi、MQTT | 感測資料傳輸 |
+| 資料處理層 | Python、JSON、CSV | 資料接收、紀錄及統計 |
+| 使用者介面 | Node-RED Dashboard | 即時監測及高溫提醒 |
 
-### 4.2 裝置爆炸圖
+### 4.2 系統資料流程
+
+1. DHT11 感測宿舍內的溫度及濕度。
+2. ESP32 讀取感測資料。
+3. ESP32 透過條件判斷確認溫度是否超過 30°C，並設定蜂鳴器警報狀態。
+4. 將溫度及濕度資料轉換為 JSON 格式。
+5. ESP32 透過 Wi-Fi 將資料發布至 MQTT Broker。
+6. Python 訂閱指定的 MQTT Topic，接收溫濕度資料。
+7. Python 將資料儲存至 CSV 檔案及串列。
+8. 接收指定筆數後，計算最高、最低及平均溫度。
+9. Node-RED 同時訂閱 MQTT 資料，更新溫濕度儀表及歷史折線圖。
+10. Node-RED 根據目前溫度顯示正常或高溫提醒訊息。
+
+ESP32 在每輪程式執行完成後等待 10 秒，再進行下一次感測及資料發布。實際更新間隔可能受到感測時間及網路連線狀態影響。
+
+### 4.3 網路通訊架構
+
+ESP32 透過手機熱點連接網路，並使用 MQTT 協定與遠端 Broker 進行資料傳輸。
+
+網路連線設定如下：
+
+| 項目 | 設定 |
+| --- | --- |
+| 無線網路 | 2.4 GHz Wi-Fi |
+| 網路基地台 | 手機熱點 |
+| MQTT Broker | mqtt.clearsky.idv.tw |
+| MQTT 通訊埠 | TCP 1883 |
+| Node-RED 編輯介面 | http://localhost:1880 |
+| Node-RED Dashboard | http://localhost:1880/ui |
+
+ESP32 為感測資料發布端，Python 與 Node-RED 則為感測資料訂閱端。
+
+程式另外保留 MQTT 控制指令的訂閱功能，但遠端蜂鳴器控制尚未成功完成通訊驗證，因此最終版 Node-RED Dashboard 以即時監測功能為主。
+
+### 4.4 裝置爆炸圖
 
 ![裝置爆炸圖](docs/exploded_view.png)
 
 圖 2：智慧宿舍高溫監測裝置爆炸圖
 
-本裝置由 ESP32、DHT11 溫濕度感測器、藍色 PCB 三腳位蜂鳴器模組、上拉電阻、麵包板、9 條杜邦線及 USB 傳輸線組成 ESP32 透過USB 傳輸線供電，並將 3.3V 與 GND 分別連接至麵包板正負極DHT11 的 DATA 連接 GPIO 4，蜂鳴器的 I/O 連接 GPIO 13 DHT11 與蜂鳴器共用 3.3V 電源及 GND，上拉電阻連接於 DHT11 DATA 與麵包板正極之間，以維持資料訊號穩定
+本裝置由 ESP32、DHT11 溫濕度感測器、三腳位蜂鳴器模組、上拉電阻、麵包板、9 條杜邦線及 USB 傳輸線組成。
+
+ESP32 負責控制整體系統，DHT11 負責環境感測，蜂鳴器作為本地警報裝置，麵包板則用於固定元件及建立電路連接。
+
+目前使用麵包板製作功能驗證原型，尚未製作正式外殼。
+
+未來可透過外殼設計改善元件固定、線路整理及裝置外觀，同時保留感測器與外部空氣接觸的空間。
+
+### 4.5 最小可行產品（MVP）
+
+目前已完成實際測試的核心功能：
+
+- ESP32 溫濕度感測。
+- Wi-Fi 網路連線。
+- MQTT 感測資料發布及接收。
+- 高溫門檻判斷。
+- Python 感測資料接收。
+- CSV 資料儲存。
+- 遞迴及溫度統計。
+- Node-RED 即時監測及高溫提醒。
+
+尚待完善的延伸功能：
+
+- 蜂鳴器實際發聲驗證。
+- MQTT 遠端蜂鳴器控制。
+- 自訂溫度警報門檻。
+- 手機高溫通知。
+- 裝置外殼設計。
 
 ## 5. MQTT Topic 規劃表
 
 ### 5.1 MQTT 連線設定
 
-MQTT Broker / mqtt.clearsky.idv.tw
-
-Port / 1883
-
-Student ID / D1587725
-
-INTERVAL / 10 秒
-
-Keepalive / 60 秒
-
-資料格式 / JSON
+| 項目 | 設定內容 |
+| --- | --- |
+| MQTT Broker | mqtt.clearsky.idv.tw |
+| Port | 1883 |
+| Student ID | D1587725 |
+| INTERVAL | 10 秒 |
+| Keepalive | 60 秒 |
+| 資料格式 | JSON |
+| 通訊協定 | MQTT over TCP |
+| TLS 加密 | 未啟用 |
+| 高溫提醒門檻 | 30°C |
 
 ### 5.2 Topic 規劃
 
-Topic / 發布端 / 訂閱端 / QoS / Retain / 功能
+| Topic | 發布端 | 訂閱端 | QoS | Retain | 功能 |
+| --- | --- | --- | --- | --- | --- |
+| D1587725/aita/esp32/dht11 | ESP32 | Python、Node-RED | 0 | False | 傳送溫濕度資料 |
+| D1587725/aita/esp32/cmd | Node-RED（原測試設計） | ESP32 | 訂閱端為 1 | 預定為 False | 蜂鳴器控制指令（尚未完成驗證） |
 
-D1587725/aita/esp32/dht11 / ESP32 / Python、Node-RED / 0 / False / 傳送溫濕度資料
+使用學號建立專屬的 MQTT Topic，避免與其他同學的感測資料混淆。
 
-D1587725/aita/esp32/cmd / Node-RED / ESP32 / 1 / False / 蜂鳴器控制指令
+目前溫濕度資料的發布及訂閱功能已完成實際測試。
+
+控制指令 Topic 保留於 ESP32 程式中，但由於遠端控制尚未成功驗證，最終版 Node-RED 已移除遠端控制按鈕，保留即時監測功能。
+
+### 5.3 JSON 資料格式
+
+ESP32 使用 json.dumps() 將溫度及濕度資料轉換成 JSON 字串，再透過 MQTT 發布。
+
+資料格式範例：
+
+```json
+{
+    "temp": 25,
+    "hum": 37
+}
+```
+
+| 欄位 | 資料內容 | 單位 |
+| --- | --- | --- |
+| temp | 室內溫度 | °C |
+| hum | 室內相對濕度 | % |
+
+Python 電腦端接收資料後，透過 decode() 將 bytes 轉換成字串，再使用 json.loads() 轉換成 Python 字典，供後續資料處理及統計使用。
+
+### 5.4 QoS 與 Retain 說明
+
+- QoS 0：訊息最多傳送一次，不保證接收端一定收到，適合持續更新的環境監測資料。
+- QoS 1：訊息至少傳送一次，可能出現重複訊息。本專題用於 ESP32 控制指令的訂閱設定。
+- Retain False：本專題的感測資料不要求 Broker 保留最後一筆發布訊息供新訂閱者接收。
+- Keepalive：用於 MQTT 連線存活狀態的管理。
+
+### 5.5 網路異常處理
+
+當 ESP32 發生 MQTT 通訊錯誤時，程式會透過 try 和 except 處理例外，印出錯誤資訊，並嘗試中斷原有 MQTT 連線。
+
+接著將 client 設定為 None，使下一輪程式重新嘗試建立 Wi-Fi 與 MQTT 連線。
+
+網路中斷期間可能無法發布最新資料，因此 Node-RED Dashboard 顯示的數值可能停留在最後一次成功接收的結果。
+
+目前程式已設計重新連線機制，但長時間斷線及反覆重連的穩定性仍待進一步測試。
 
 ## 6. 安裝與執行步驟
 
 ### 6.1 開發環境
 
-Visual Studio Code / 電腦端 Python 程式開發
+| 工具或技術 | 用途 |
+| --- | --- |
+| Visual Studio Code | 電腦端 Python 程式開發 |
+| Thonny | ESP32 MicroPython 程式開發及上傳 |
+| Python 3.12 以上 | 感測資料處理、統計及紀錄 |
+| MicroPython | ESP32 硬體控制 |
+| uv | Python 虛擬環境及套件管理 |
+| Paho MQTT 2.x | Python 電腦端 MQTT 通訊 |
+| umqtt.simple | ESP32 MQTT 通訊 |
+| Node.js | Node-RED 執行環境 |
+| Node-RED | 資料處理及視覺化 |
+| node-red-dashboard | 即時監測介面及歷史圖表 |
+| Git | 程式版本管理 |
+| GitHub | 專題程式碼及文件保存 |
 
-Thonny / ESP32 MicroPython 程式開發及上傳
+### 6.2 專題資料夾結構
 
-Python / 感測資料處理、統計及紀錄
+```text
+115-1_FinalProject_D1587725_黃孟軒/
+├── docs/
+│   ├── architecture.png
+│   └── exploded_view.png
+├── esp32/
+│   ├── main.py
+│   └── wifi_config.example.py
+├── node-red/
+│   └── flow.json
+├── slides/
+│   ├── final_project.pptx
+│   └── final_project.pdf
+├── src/
+│   ├── main.py
+│   ├── analysis.py
+│   ├── pyproject.toml
+│   └── uv.lock
+├── video/
+│   └── demo.mp4
+├── .gitignore
+└── README.md
+```
 
-MicroPython / ESP32 硬體控制
+其中 wifi_config.py 為個人連線設定檔，data.csv 為程式執行後產生的資料檔案，因此不列入 Git 版本追蹤。
 
-uv / Python 虛擬環境及套件管理
-
-MQTT / 物聯網資料傳輸
-
-Node-RED / 資料處理及視覺化顯示
-
-### 6.2 ESP32 端設定
+### 6.3 ESP32 端設定
 
 1. 使用 USB 傳輸線將 ESP32 連接至電腦。
 2. 依照第三章的硬體接線表完成元件配置。
-3. 開啟 Thonny 並選擇 MicroPython (ESP32)。
+3. 開啟 Thonny，選擇 MicroPython (ESP32) 執行環境。
 4. 選擇 ESP32 對應的 COM 連接埠。
-5. 確認 ESP32 已安裝 umqtt.simple 函式庫。
-6. 參考 wifi_config.example.py 建立 wifi_config.py。
-7. 填入 Wi-Fi 名稱、密碼及 MQTT 帳號資訊。
-8. 將 main.py 與 wifi_config.py 上傳至 ESP32。
-9. 執行程式並確認感測資料及 MQTT 連線狀態。
+5. 確認 ESP32 已安裝 MicroPython 韌體及 umqtt.simple 函式庫。
+6. 參考 esp32/wifi_config.example.py 建立 wifi_config.py。
+7. 填入自己的 Wi-Fi 名稱、密碼及課程提供的 MQTT 帳號資訊。
+8. 將 esp32/main.py 與 wifi_config.py 儲存至 ESP32 裝置根目錄。
+9. 執行 main.py，確認感測資料及 MQTT 連線狀態。
 
-### 6.3 Python 電腦端設定
+wifi_config.py 設定範例：
+
+```python
+WIFI_SSID = "YOUR_WIFI_SSID"
+WIFI_PASS = "YOUR_WIFI_PASSWORD"
+
+MQTT_USER = "YOUR_MQTT_USERNAME"
+MQTT_PASS = "YOUR_MQTT_PASSWORD"
+```
+
+若使用 iPhone 手機熱點，可確認是否已開啟「最大化相容性」，以提高 ESP32 與手機熱點的連線相容性。
+
+成功執行時，Thonny Shell 會顯示溫度、濕度、警報狀態、Wi-Fi IP 位址及 MQTT 資料發布資訊。
+
+輸出範例：
+
+```text
+Temperature: 25.0 C
+Humidity: 37.0 %
+Alarm: False
+Published: {"temp": 25, "hum": 37}
+```
+
+程式每輪執行完成後會等待 10 秒，再進行下一次感測及資料發布。
+
+### 6.4 Python 電腦端設定
+
+首先確認電腦已安裝 uv，並能在終端機中正常使用。
 
 1. 使用 Visual Studio Code 開啟專題資料夾。
-2. 開啟 PowerShell 終端機。
+2. 開啟 PowerShell 或 CMD 終端機。
 3. 進入 src 資料夾。
 
-    cd src
+```powershell
+cd src
+```
 
-4. 安裝專題所需套件。
+4. 根據 pyproject.toml 與 uv.lock 安裝專題所需套件。
 
-    uv sync
+```powershell
+uv sync
+```
 
-5. 執行 Python 主程式。
+pyproject.toml 用於記錄專題所需的 Python 版本及外部套件，uv.lock 則記錄解析後的確切套件版本，使不同電腦的執行環境盡可能保持一致。
 
-    uv run main.py
+5. 使用 uv 執行 Python 主程式。
 
-6. 接收 MQTT 溫濕度資料並進行統計及 CSV 紀錄。
+```powershell
+uv run main.py
+```
 
-### 6.4 Node-RED 設定
+6. 輸入欲接收的資料筆數，範圍為 1～100 筆。
+7. 輸入課程提供的 MQTT 帳號及密碼。
+8. 等待程式接收指定筆數的溫濕度資料。
+9. 接收到的資料會自動儲存至 src/data.csv。
+10. 接收完成後，程式會呼叫 analysis.py 內的統計函式，輸出最高、最低及平均溫度。
 
-1. 開啟 PowerShell。
-2. 輸入以下指令啟動 Node-RED。
+實際測試結果範例：
 
-    node-red
+```text
+===== 溫度統計結果 =====
+資料筆數： 3
+最高溫度：26.0 C
+最低溫度：25.0 C
+平均溫度：25.3 C
+```
+
+### 6.5 獨立測試統計模組
+
+除了執行主程式之外，也可以單獨測試 analysis.py，不需要連接 ESP32 或 MQTT Broker。
+
+在 src 資料夾中執行：
+
+```powershell
+uv run analysis.py
+```
+
+程式會使用內建測試資料進行統計。
+
+測試資料的溫度分別為 28°C、31°C 及 34°C。
+
+預期輸出：
+
+```text
+資料筆數： 3
+最高溫度：34.0 C
+最低溫度：28.0 C
+平均溫度：31.0 C
+```
+
+本專題透過模組化設計，將資料接收及統計功能分開，方便獨立測試及後續維護。
+
+### 6.6 CSV 資料紀錄
+
+Python 電腦端程式會自動建立 data.csv，並使用追加模式（a）將新資料寫入檔案，不會覆蓋之前的紀錄。
+
+只有在檔案不存在時，才會寫入欄位名稱。
+
+CSV 資料格式範例：
+
+```csv
+time,temp,hum
+2026-12-20 22:00:53,25.0,37.0
+2026-12-20 22:01:04,26.0,36.0
+2026-12-20 22:01:14,25.0,21.0
+```
+
+| 欄位 | 說明 |
+| --- | --- |
+| time | 電腦端接收資料的時間 |
+| temp | 室內溫度 |
+| hum | 室內相對濕度 |
+
+程式的統計結果以本次執行期間成功接收的資料為主，而 CSV 則會保留之前的歷史紀錄。
+
+### 6.7 Node-RED 設定
+
+1. 確認電腦已安裝 Node.js 及 Node-RED。
+2. 開啟 PowerShell 或 CMD，輸入以下指令啟動 Node-RED。
+
+```powershell
+node-red
+```
 
 3. 開啟瀏覽器並進入：
 
-    http://localhost:1880
+http://localhost:1880
 
-4. 選擇右上角選單中的 Import。
-5. 匯入 node-red/flow.json。
-6. 設定 MQTT Broker 連線資訊。
-7. 確認 MQTT Topic 與第五章的規劃一致。
-8. 按下 Deploy 部署流程。
-9. 開啟 Dashboard 查看即時溫濕度資料。
+4. 透過右上角選單中的 Manage palette 安裝 node-red-dashboard 套件。
+5. 選擇右上角選單中的 Import。
+6. 匯入 node-red/flow.json。
+7. 開啟 MQTT In 節點，設定 MQTT Broker 連線資訊及帳號密碼。
+8. 確認 MQTT Topic 為 D1587725/aita/esp32/dht11。
+9. 按下 Deploy 部署流程。
+10. 開啟 Dashboard：
 
-### 6.5 系統功能確認
+http://localhost:1880/ui
 
-1. 確認 ESP32 能正常讀取溫度及濕度。
-2. 確認每隔 10 秒發布一次 MQTT 資料。
-3. 確認溫度超過 30°C 時觸發蜂鳴器警報。
-4. 確認 Python 能接收及記錄感測資料。
-5. 確認 Node-RED Dashboard 能即時更新數據。
-6. 確認 MQTT 控制指令能正常傳送及接收。
+Dashboard 提供以下功能：
 
-### 6.6 資訊安全
+- 即時室內溫度儀表。
+- 即時室內濕度儀表。
+- 溫度歷史折線圖。
+- 正常溫度狀態顯示。
+- 超過 30°C 時顯示高溫提醒。
 
-Wi-Fi 密碼及 MQTT 帳號密碼儲存於個人設定檔，
-不將實際連線密碼上傳至 GitHub。
+### 6.8 系統功能測試
 
-使用 .gitignore 排除 wifi_config.py，
-並提供 wifi_config.example.py 作為設定範例。
+| 測試項目 | 預期結果 | 實際測試結果 |
+| --- | --- | --- |
+| DHT11 感測 | 正常取得溫濕度 | 通過 |
+| Wi-Fi 連線 | ESP32 成功取得 IP | 通過 |
+| MQTT 資料傳輸 | 接收端取得感測資料 | 通過 |
+| 高溫門檻判斷 | 超過 30°C 時警報狀態為 True | 通過 |
+| Python 資料接收 | 接收指定筆數的資料 | 通過 |
+| CSV 資料儲存 | 正確寫入時間、溫度及濕度 | 通過 |
+| 遞迴及溫度統計 | 正確計算最高、最低及平均溫度 | 通過 |
+| Node-RED Dashboard | 即時更新儀表、圖表及提醒 | 通過 |
+| 蜂鳴器實際發聲 | 超過門檻時發出聲音 | 尚未完成驗證 |
+| MQTT 遠端控制 | ESP32 接收並執行控制指令 | 尚未成功 |
 
+### 6.9 資訊安全與版本管理
+
+ESP32 的 Wi-Fi 密碼及 MQTT 帳號密碼儲存於個人設定檔 wifi_config.py，並透過 .gitignore 排除該檔案，避免將實際密碼納入 Git 追蹤。
+
+專題提供 wifi_config.example.py 作為設定範例。
+
+Python 電腦端則採用執行時輸入 MQTT 帳號及密碼的方式，並使用 getpass() 隱藏密碼輸入內容，避免將實際密碼直接寫入主程式。
+
+.gitignore 主要排除以下檔案及資料夾：
+
+```gitignore
+.venv/
+__pycache__/
+*.pyc
+.env
+wifi_config.py
+data.csv
+```
+
+本專題透過 Git 及 GitHub 進行版本管理，保留程式開發及修改紀錄。
+
+使用 pyproject.toml 與 uv.lock 管理 Python 套件需求，不需要將整個 .venv 虛擬環境上傳至 GitHub。
+
+目前使用課程提供的 MQTT Broker 及 TCP 1883 連接埠，尚未使用 TLS 加密，因此不適合傳輸敏感資訊。正式應用時應加強通訊加密及存取權限管理。
 
 ## 7. 已知問題與未來改進
 
-### 7.1 已知問題
+### 7.1 開發過程中遇到的問題
 
-- DHT11 感測器的測量精度有限，溫度及濕度數據可能存在誤差
-- ESP32 曾在啟動 Wi-Fi 時發生 USB 通訊中斷和Wi-Fi 內部狀態異常
-- MQTT 資料每 10 秒更新一次，因此即時監測及遠端控制可能存在短暫延遲
-- 當網路連線中斷時，Node-RED 無法即時接收最新的溫濕度資料
-- 系統目前僅提供高溫提醒功能，無法直接控制冷氣開關
+#### （一）DHT11 感測器讀取異常
 
-### 7.2 未來改進
+問題：
+在開發初期，感測器曾發生讀取失敗及無法正常取得溫濕度資料的情況。
 
-- 使用精度較高的 DHT22 感測器，提高溫濕度測量的準確性。
-- 加強 Wi-Fi 與 MQTT 的斷線重連機制，提高系統運作穩定性。
-- 新增可自訂的溫度警報門檻，讓使用者依照實際需求調整。
-- 增加長期溫濕度資料統計，分析宿舍不同時段的溫度變化。
-- 新增手機通知功能，讓使用者不在宿舍時也能接收高溫提醒。
-- 設計裝置外殼，改善線路整理、元件固定及整體外觀。
+可能原因：
+- 感測器型號與程式設定不一致。
+- 硬體接線或資料訊號不穩定。
+- 感測器讀取過程發生逾時。
+
+嘗試方法：
+- 確認實際使用的感測器型號為 DHT11。
+- 檢查 GPIO 4、電源及接地線的配置。
+- 檢查上拉電阻的連接方式。
+- 使用 try 和 except 處理感測器讀取錯誤。
+- 發生讀取錯誤時等待兩秒，再重新進行測量。
+
+實際結果：
+目前已能正常取得溫度及濕度資料。若偶爾發生讀取錯誤，程式會跳過本次資料處理，避免因單次感測失敗而直接終止程式。
+
+#### （二）ESP32 USB 通訊異常
+
+問題：
+開發過程中曾發生 COM13 連接埠消失、USB 通訊中斷及裝置無法正常連線的情況。
+
+可能原因：
+- USB 傳輸線或連接埠不穩定。
+- CH340 驅動程式異常。
+- ESP32 供電或裝置重新啟動問題。
+
+嘗試方法：
+- 重新連接 USB 傳輸線。
+- 檢查裝置管理員中的 COM 連接埠。
+- 確認 CH340 驅動程式及 Thonny 的連線設定。
+- 重新啟動 ESP32 並進行測試。
+
+實際結果：
+後續已恢復正常連線，並成功上傳及執行程式，但尚未完全確認 USB 通訊異常的確切原因。
+
+#### （三）Wi-Fi 手機熱點連線失敗
+
+問題：
+ESP32 一開始無法正常連接手機熱點，導致後續 MQTT 通訊無法進行。
+
+可能原因：
+- 手機熱點的無線網路頻段與 ESP32 不相容。
+- Wi-Fi 名稱或密碼設定錯誤。
+- ESP32 網路介面狀態異常。
+
+嘗試方法：
+- 確認 Wi-Fi 名稱及密碼。
+- 開啟 iPhone 的「最大化相容性」功能。
+- 重新啟動手機熱點。
+- 在程式中重新啟用 Wi-Fi 網路介面。
+- 加入連線等待及連線狀態判斷。
+
+實際結果：
+經過重新設定及測試後，ESP32 已成功取得 IP 位址，並能進行 MQTT 資料傳輸。
+
+這次經驗讓我了解到，物聯網裝置的連線問題不一定是程式碼造成的，也可能與硬體或網路環境有關。
+
+#### （四）MQTT 資料發布與接收異常
+
+問題：
+ESP32 曾顯示 Published，但 MQTT Explorer 無法看到對應的感測資料。
+
+可能原因：
+- MQTT Broker 連線設定不一致。
+- TCP 連接埠或 TLS 設定不正確。
+- 發布端與訂閱端的 Topic 不一致。
+- MQTT 帳號或存取權限問題。
+
+嘗試方法：
+- 確認 MQTT Broker 網址。
+- 確認使用 TCP 1883 連接埠。
+- 檢查發布端與訂閱端的 Topic。
+- 確認 MQTT 帳號及密碼。
+- 使用 MQTT Explorer 觀察實際收到的 JSON 資料。
+- 分別測試 ESP32、Python 及 Node-RED 的通訊功能。
+
+實際結果：
+重新設定後，MQTT Explorer 已能正常接收 ESP32 發布的溫濕度資料，Python 及 Node-RED 也成功接收相同 Topic 的資料。
+
+目前資料傳輸功能已完成驗證，但最初發生異常的唯一原因尚未完全確認。
+
+#### （五）蜂鳴器控制異常
+
+問題：
+蜂鳴器曾在 ESP32 接上 USB 電源後持續發出聲音，未能按照預期的溫度條件進行提醒。
+
+可能原因：
+- 蜂鳴器模組的觸發電位與程式設定不一致。
+- ESP32 啟動時的 GPIO 初始狀態。
+- 蜂鳴器模組規格或接線問題。
+
+嘗試方法：
+- 檢查蜂鳴器的 VCC、GND 及 I/O 接線。
+- 調整 GPIO 輸出狀態。
+- 採用低電位觸發的程式控制設計。
+- 分別測試正常溫度及高溫狀態。
+- 透過 Alarm 的布林值觀察程式判斷結果。
+
+實際結果：
+目前已確認溫度判斷及警報狀態能正常切換。
+
+正常溫度測試：
+- 溫度：24°C
+- Alarm：False
+
+高溫測試：
+- 溫度：35°C
+- Alarm：True
+
+上述結果代表程式能依照溫度設定對應的警報腳位狀態，但尚未確認蜂鳴器能否穩定按照預期發聲。
+
+因此，目前主要以 Node-RED 的高溫文字提醒作為已完成驗證的提醒功能。
+
+#### （六）MQTT 遠端蜂鳴器控制未完成
+
+問題：
+原先希望透過 Node-RED Dashboard 遠端控制蜂鳴器，但 ESP32 未成功收到控制指令。
+
+可能原因：
+- MQTT 控制 Topic 設定不一致。
+- MQTT Broker 的發布或訂閱權限限制。
+- Node-RED MQTT Out 節點設定問題。
+- ESP32 接收訊息或回呼函式的執行問題。
+
+嘗試方法：
+- 建立蜂鳴器開啟、關閉及自動模式按鈕。
+- 設定 MQTT Out 節點發布控制指令。
+- 在 ESP32 中建立 mqtt_callback() 回呼函式。
+- 使用 global mode 修改蜂鳴器控制模式。
+- 設定 ESP32 訂閱控制指令 Topic。
+- 加入 Node-RED Debug 節點觀察指令傳送情況。
+- 使用 MQTT In 節點測試控制指令是否成功發布。
+
+實際結果：
+Node-RED 的第一個 Debug 節點能顯示 buzzer_off 等控制指令，但訂閱控制 Topic 的 Debug 節點未顯示對應訊息，ESP32 也沒有印出 Received 的接收紀錄。
+
+經過多次設定及測試後，仍未成功完成遠端控制功能，也尚未確認確切原因。
+
+因此，最終版 Node-RED Dashboard 已移除遠端控制按鈕，優先保留已成功驗證的即時溫濕度監測及高溫提醒功能。
+
+ESP32 程式仍保留控制指令訂閱及回呼函式，作為未來繼續開發的基礎。
+
+### 7.2 目前系統限制
+
+- DHT11 感測器的測量精度有限，數據可能存在誤差。
+- 感測器偶爾可能發生讀取逾時。
+- 程式每輪等待 10 秒，實際資料更新間隔可能受到感測及網路狀態影響。
+- 網路中斷期間，Node-RED 可能停留在最後一次接收的資料。
+- 長時間運作及反覆斷線重連的穩定性尚未完整測試。
+- 蜂鳴器實際發聲及遠端控制尚未完成驗證。
+- 目前高溫門檻固定為 30°C，尚未提供使用者自行調整的介面。
+- MQTT 通訊尚未使用 TLS 加密。
+- 裝置目前為麵包板原型，尚未製作正式外殼。
+- 系統僅提供高溫提醒，無法直接控制冷氣開關。
+- 尚未實際測量系統對宿舍電費的節省效果。
+
+### 7.3 未來改進方向
+
+| 改進項目 | 預期改善效果 |
+| --- | --- |
+| 使用精度較高的感測器 | 提高溫濕度測量準確性 |
+| 完善 Wi-Fi 與 MQTT 重連機制 | 提高長時間運作的穩定性 |
+| 增加裝置離線狀態提醒 | 避免使用者將舊資料誤認為即時資料 |
+| 完善蜂鳴器控制 | 實現穩定的本地聲音提醒 |
+| 完善 MQTT 雙向通訊 | 實現 Node-RED 遠端控制 |
+| 新增自訂溫度門檻 | 讓使用者依照需求調整提醒條件 |
+| 增加長期資料分析 | 了解宿舍不同時段的溫度變化 |
+| 新增手機通知 | 讓使用者不在宿舍時也能收到提醒 |
+| 導入 TLS 加密 | 提高通訊安全性 |
+| 設計裝置外殼 | 改善元件固定、線路整理及外觀 |
+| 進行長期環境及用電測試 | 評估系統的實際節能效果 |
+
+### 7.4 專題製作心得
+
+透過這次專題，我發現實際製作一個完整的物聯網系統，比單純完成課堂上的程式設計題目更加複雜。
+
+除了 Python 程式本身之外，還需要考慮硬體接線、感測器規格、網路環境及不同裝置之間的資料傳輸。
+
+一開始遇到錯誤時，我常常無法判斷問題究竟出在程式、硬體還是網路設定。後來透過逐步測試，先確認感測器能否正常讀取，再確認 Wi-Fi 及 MQTT 通訊，最後測試 Python 與 Node-RED，逐漸了解如何將問題拆開處理。
+
+雖然最後沒有成功完成所有預期功能，但我學會了如何透過錯誤訊息、終端機輸出及 Debug 節點進行問題排查，也更加理解各個程式模組之間的關係。
+
+這次專題讓我將課堂上學到的條件判斷、迴圈、串列、字典、自訂函式、遞迴及模組化設計應用在實際系統中，也額外接觸了 ESP32、MQTT、例外處理及 Node-RED 等技術。
 
 ## 8. 參考資料與 AI 使用聲明
 
@@ -417,16 +705,68 @@ Wi-Fi 密碼及 MQTT 帳號密碼儲存於個人設定檔，
 - Node-RED 官方文件：https://nodered.org/docs/
 - MQTT 官方網站：https://mqtt.org/
 - uv 官方文件：https://docs.astral.sh/uv/
+- Paho MQTT 官方文件：https://eclipse.dev/paho/files/paho.mqtt.python/html/
+- Node-RED Dashboard 套件：https://flows.nodered.org/node/node-red-dashboard
 
 ### 8.2 AI 使用聲明
 
-本專題於開發過程中使用 OpenAI ChatGPT 作為輔助學習及開發工具，主要協助項目如下：
+本專題於開發過程中使用 OpenAI ChatGPT 作為輔助學習及開發工具，協助專題規劃、程式設計、問題排查及文件整理。
 
-- 專題構想、使用情境及系統功能規劃
-- ESP32 感測器與蜂鳴器控制程式撰寫及除錯
-- Wi-Fi 與 MQTT 通訊程式設計及連線問題分析
-- Node-RED Dashboard 介面設計與流程檔案生成
-- 系統架構圖、裝置爆炸圖及 README 文件整理
+主要協助項目如下：
 
-本人負責專題主題選擇、硬體接線、程式參數設定、程式上傳、實際裝置操作及系統連線測試，並依照實際測試結果調整程式與設定。
-AI 生成的內容作為開發與學習之輔助，系統功能以實際操作及測試結果為準。
+- 專題構想、使用情境及系統功能規劃。
+- ESP32 感測器與蜂鳴器控制程式撰寫及除錯。
+- Wi-Fi 與 MQTT 通訊程式設計及連線問題分析。
+- Python 電腦端資料接收及輸入驗證。
+- JSON 資料轉換及 CSV 檔案處理。
+- 遞迴統計及程式模組化設計。
+- Python 虛擬環境設定及套件管理。
+- Git 與 GitHub 版本管理問題排除。
+- Node-RED Dashboard 介面設計及流程檔案生成。
+- 系統架構圖及裝置爆炸圖製作。
+- README 文件、專題簡報及影片講稿整理。
+- 程式碼逐段解釋及模擬口試練習。
+
+### 8.3 本人實際參與及操作內容
+
+本人負責以下專題開發及測試工作：
+
+- 選擇專題主題及規劃使用情境。
+- 確認專題功能需求及高溫提醒門檻。
+- 進行 ESP32、DHT11 及蜂鳴器的實際硬體接線。
+- 使用 Thonny 上傳及執行 MicroPython 程式。
+- 設定手機熱點、Wi-Fi 及 MQTT 連線資訊。
+- 使用 MQTT Explorer 確認資料發布及接收情況。
+- 使用 Visual Studio Code 執行 Python 電腦端程式。
+- 測試 CSV 資料儲存及溫度統計結果。
+- 設定及測試 Node-RED Dashboard。
+- 進行正常溫度及高溫狀態測試。
+- 根據實際錯誤訊息嘗試不同的解決方法。
+- 依照實際完成的功能調整專題內容。
+- 進行 GitHub 版本管理及專題檔案整理。
+- 確認簡報內容及準備專題介紹影片。
+
+### 8.4 AI 輔助與自主學習過程
+
+在 AI 協助產生程式碼後，我針對程式中的重要語法及功能逐段進行學習，而不是只確認程式是否能夠執行。
+
+主要學習內容包含：
+
+- if、elif、else 的條件判斷順序。
+- while 迴圈與 break、continue 的使用方式。
+- 串列、字典及 append() 的資料儲存方式。
+- 自訂函式、參數及 return 回傳值。
+- 遞迴函式及終止條件。
+- main.py 與 analysis.py 的模組化設計。
+- JSON 字串與 Python 字典的轉換。
+- CSV 檔案的追加寫入方式。
+- try、except 及 finally 的例外處理。
+- global 全域變數的用途。
+- MQTT 發布、訂閱及回呼函式的運作方式。
+- pyproject.toml、uv.lock 與虛擬環境的用途。
+
+另外，我也透過模擬老師口試的方式，練習使用自己的話解釋程式碼，並針對不理解的語法進一步學習。
+
+AI 生成的內容作為開發及學習輔助，並不代表所有功能都已成功實現。
+
+本專題以實際硬體操作、程式執行及測試結果作為功能驗證依據，尚未完成的功能皆如實記錄於已知問題及未來改進章節。
